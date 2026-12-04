@@ -1838,6 +1838,28 @@ class TestResolveRequestedPackages:
         deps = [self._dep("org/compliance-rules", alias="my-rules")]
         assert resolve_requested_packages(("my-rules",), deps) == ["org/compliance-rules"]
 
+    def test_exact_key_wins_over_a_virtual_package_alias(self):
+        """A virtual package must not shadow its repository's own key (#5879).
+
+        The virtual package registers the parent repository's URL, so a single
+        first-come pass maps "org/tool" to the virtual package whenever it is
+        declared first. Both declaration orders must select the repository.
+        """
+        from apm_cli.commands._helpers import resolve_requested_packages
+
+        virtual = self._dep(
+            "org/tool",
+            unique_key="org/tool/prompts/review.prompt.md",
+            display="review.prompt.md",
+        )
+        repo = self._dep("org/tool", unique_key="org/tool")
+
+        assert resolve_requested_packages(("org/tool",), [virtual, repo]) == ["org/tool"]
+        assert resolve_requested_packages(("org/tool",), [repo, virtual]) == ["org/tool"]
+        assert resolve_requested_packages(
+            ("org/tool/prompts/review.prompt.md",), [virtual, repo]
+        ) == ["org/tool/prompts/review.prompt.md"]
+
 
 @pytest.mark.parametrize("changed", [0, 1], ids=["revision-pin-only", "with-dependency-change"])
 def test_a_revision_pin_summary_still_reports_an_unsaved_pin_repair(changed: int, capsys) -> None:

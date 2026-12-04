@@ -355,9 +355,19 @@ def resolve_requested_packages(
         return None
 
     token_to_canonical: dict[str, str] = {}
+
+    # Exact unique keys win before any alias is considered. A virtual package
+    # registers its parent repository's URL, so with a single first-come pass a
+    # virtual package declared before its repository claims the "owner/repo"
+    # token and the repository's own key resolves to the virtual package (#5879).
     for dep in all_deps:
         canonical_key = dep.get_unique_key() or dep.repo_url or dep.get_display_name()
-        tokens = {canonical_key, dep.get_display_name(), dep.repo_url}
+        if canonical_key:
+            token_to_canonical[canonical_key] = canonical_key
+
+    for dep in all_deps:
+        canonical_key = dep.get_unique_key() or dep.repo_url or dep.get_display_name()
+        tokens = {dep.get_display_name(), dep.repo_url}
         if getattr(dep, "alias", None):
             tokens.add(dep.alias)
         parts = dep.repo_url.split("/")
